@@ -1,54 +1,87 @@
 # AGENTS.md: rules for AI in this project
 
-<!-- HOW TO FILL THIS FILE
-Write short, clear rules. AI reads this file before every task.
-Replace every "Write here" line. Look at the assignment, Part 6, for examples.
-Write rules about HOW to work. Do not write features here: features go in specs. -->
-
 ## 1. About the project
-<!-- 2 or 3 lines: what is this app, and who uses it? -->
-Write here
+Ration Desk is a simple web app for a welfare desk in Karachi. It helps the desk register families, manage ration stock, give out the monthly ration, and see reports. Users: desk volunteers (daily work) and a supervisor (checks difficult cases). What to build is defined in CLIENT-BRIEF.md and in specs/. This file only says HOW to work.
 
 ## 2. Tech and folders
-<!-- Which tools? Which folder holds what? -->
 - Next.js (App Router) with TypeScript. Tests with Vitest.
-- Write here: what goes in app/, lib/, tests/ and specs/
-
+- app/ — pages and UI (routes and components).
+- lib/ — business rules only: pure TypeScript functions and data (e.g. ration-desk.ts). No    React, no localStorage, no database code.
+- tests/ — Vitest tests for the rules and the app behavior.
+- specs/ — feature specs (spec.md, plan.md, tasks.md) that define what to build and how.
+- Imports flow one way: `app/` and `tests/` import `lib/`; `lib/` never imports them.
+- Types shared by the rules live in `lib/`.
+- Ask before creating a new top-level folder.
 ## 3. Commands
 - Install: `npm install`
 - Run the app: `npm run dev`, then open http://localhost:3000
 - Run tests: `npm test`
 - Check the build: `npm run build`
+- Run every command from the repo root.
+- Do not change npm scripts or config files unless the task says so.
+- Never edit or commit `.next/`, `node_modules/` or `.env`.
 
 ## 4. How we work
-<!-- The order AI must follow. Example: read the spec first, one task at a time, stop after each task. -->
-- Write here
-
+ - Read the feature's spec.md, plan.md and tasks.md in specs/ first, before writing any code.
+- Follow the tasks in order. Do ONE task at a time, then stop and report what you did.
+- Do not start the next task or the next feature until I say so.
+- Change only the files the current task needs. Do not edit other files.
+- If the spec is unclear or a detail is missing, ask me. Do not guess.
+- Before coding, name the task number and the R-IDs it covers.
+- After a task, report files changed plus the real test and build output.
+- If tests or the build fail, stop and report; do not start the next task.
+- Do not refactor, rename or tidy anything the task does not mention.
+- The spec is the source of truth for its feature; if it conflicts with the brief, stop and ask.
+- Never edit a spec file except ticking `tasks.md`.
 ## 5. Code rules
-<!-- Example: keep business rules in lib/ only. Small functions. Simple names. -->
-- Write here
+- Keep business rules in lib/ only. UI code in app/ calls lib/; it does not repeat the rules.
+- No React, localStorage or database code in lib/.
+- Write small functions with clear, simple names. One function, one job.
+- Use TypeScript types. Do not use any.
+- Do not add new libraries without asking first.
+- Export only the names in section 9; keep helpers unexported.
+- A user mistake returns `Result`, never a thrown error.
+- No `Date.now()`, randomness or global state in `lib/`; the caller passes date and month in.
+- Reuse `AREAS` and `ITEMS`; do not retype those lists.
+- No console output of names, CNICs, phones or income.
 
 ## 6. Testing rules
-<!-- Example: every rule in the spec has a test. Never delete or skip a test to make it pass. -->
-- Write here
+- Every acceptance criterion in the spec has a test, and the test name starts with its ID (e.g. R1).
+- Never delete, skip or weaken a test to make it pass. If a test fails, fix the code.
+- Write or update the test together with the code it checks.
+- Run npm test before you say a task is finished.
+- One test file per module in tests/, named after the module.
+- Use fixed made-up inputs and fixed dates; never depend on today's date.
+- Test exported behavior only, not private helpers.
+- Run the tests for the changed module first, then `npm test`.
 
-## 7. Git rules
-<!-- Example: one branch per feature. Never push straight to main. Commit message style. -->
-- Write here
 
-## 8. Safety and data
-<!-- Example: made-up data only. Never show a full CNIC. Ask before installing a package or deleting a file. -->
-- Write here
+## 7. Safety and data
+- Use made-up data only. Never use real people's CNICs, names or phone numbers, in code, tests or examples.
+- Treat a CNIC as private. Never show or log a full CNIC; always follow the masking rule in the spec.
+- Never put secrets (keys, passwords, tokens) in code. Use .env for them. Never commit .env; only .env.example is committed.
+- Ask me before installing a package or deleting a file.
+- Mask the CNIC in UI, error messages and logs; never print the raw value.
+- No CNIC or phone in URLs, file names, commits or screenshots.
+- Validate before saving; if any check fails, save nothing.
+- Document every `.env` key in `.env.example` with a fake value.
 
-## 9. A task is done when
-<!-- Your checklist. Example: tests pass, build passes, tasks.md ticked. -->
-- Write here
+## 8. A task is done when
+- The task is completed exactly as the spec describes, and nothing extra was added.
+- Its tests are written and npm test passes.
+- npm run build passes.
+- The task is ticked in tasks.md.
+- Tick `tasks.md` only after that task's tests and build pass.
+- Paste real output; never claim green without running it.
+- Say which tests you added or changed, and why.
 
-## 10. Function names (do not change)
+## 9. Function names (do not change)
 The lead's tests use these. They are written in `lib/ration-desk.ts`.
 - Keep every name, input and output in `lib/ration-desk.ts`. Build the insides only.
 - `lib/ration-desk.ts` holds the rules only. No React, no localStorage, no database code in it.
 - If a change card adds a new input, add it to `lib/ration-desk.ts` and to this list.
+- Never rename, remove or reorder an export; change a signature only when a change card asks.
+- New inputs join the types in `lib/ration-desk.ts`; update this list in the same task.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
