@@ -93,6 +93,7 @@ The welfare desk writes families in a paper register, so the same family can col
 - R5-e: Given 20 family members, when the family is registered, then it is accepted (at the maximum).
 - R5-f: Given 21 family members, when the family is registered, then it is refused (just above the maximum).
 - R5-g: Given 2.5 family members, when the family is registered, then it is refused (it is not a whole number).
+- R5-h: Given the members field is empty, when the family is registered, then it is refused with the members message and nothing is saved.
 
 ### R6: Monthly income
 
@@ -103,12 +104,13 @@ The welfare desk writes families in a paper register, so the same family can col
 - R6-e: Given a monthly income of 10,000,000 rupees, when the family is registered, then it is accepted (at the maximum).
 - R6-f: Given a monthly income of 10,000,001 rupees, when the family is registered, then it is refused (just above the maximum).
 - R6-g: Given a monthly income of 5,000.5 rupees, when the family is registered, then it is refused (decimals are not allowed).
+- R6-h: Given the income field is empty, when the family is registered, then it is refused with the income message and nothing is saved; an empty income is never treated as 0.
 
 ### R7: Duplicate CNIC
 
 - R7-a: Given the CNIC 42101-1234567-1 is already registered, when a family with the same CNIC is registered again, then it is refused with the duplicate message, no second family is saved, and the first family stays unchanged.
 - R7-b: Given the CNIC 42101-1234567-1 is registered, when the same CNIC is registered with a different phone and area, then it is still refused (the duplicate check is only about the CNIC).
-- R7-c: Given the CNIC 42101-1234567-1 is registered, when a family with the different CNIC 42201-7654321-9 and the same name and phone is registered, then it is accepted.
+- R7-c: Given the CNIC 42101-1234567-1 is registered, when a family with the different CNIC 42201-7654321-9 and the same name and a different phone 03211234567 is registered, then it is accepted.
 - R7-d: Given a failed attempt for CNIC 42101-1234567-1 with a wrong phone, when the same CNIC is later registered with all fields valid, then it is accepted (a failed attempt does not reserve the CNIC).
 
 ### R7a: Phone used by another family
@@ -147,7 +149,7 @@ The welfare desk writes families in a paper register, so the same family can col
 
 - R9-a: Given a family was registered with the CNIC "42101-1234567-1", when the family list is shown, then the CNIC appears as "42101-*******-1" and the full CNIC does not appear.
 - R9-b: Given the same family is registered, when the success message is shown, then it contains "42101-*******-1" and not the full CNIC.
-- R9-c: Given the CNIC 42101-*******-1 is already registered, when a duplicate attempt is refused, then any CNIC in the duplicate message is shown as "42101-*******-1" and not in full.
+- R9-c: Given the CNIC 42101-1234567-1 is already registered, when a duplicate attempt is refused, then any CNIC in the duplicate message is shown as "42101-*******-1" and not in full.
 - R9-d: Given any valid CNIC, when it is shown on screen, then the masked form is exactly 15 characters: 5 digits, a dash, 7 stars, a dash and 1 digit.
 
 ### R10: All errors, nothing saved
@@ -166,6 +168,7 @@ The welfare desk writes families in a paper register, so the same family can col
 - CNIC and phone are not trimmed: a space anywhere makes them invalid instead of being ignored.
 - A malformed CNIC can never be a duplicate; if the CNIC is both registered and another field is wrong, all messages (including the duplicate one) are shown together.
 - Income 0 with any number of members from 1 to 20 gives 0 per person and is eligible.
+- An empty members or income field is a missing value, not 0.
 - The income maximum of 10,000,000 is inclusive; 10,000,001 is refused before any decision is calculated.
 - Review and not-eligible families are stored exactly like eligible ones; only their decision differs.
 - A failed attempt leaves all saved data as it was, including the original family's phone, area and decision.
@@ -213,3 +216,5 @@ These are the client's answers from the meeting (recorded in this spec on 2026-1
 - v4 (2026-12-13): made "no CNIC at all" a hard rule for the duplicate-phone message and added the required next step.
 - v5 (2026-12-13): required both message parts, extended "no CNIC" to every CNIC including the new family's own, and clarified the both-duplicates case.
 - v6 (2026-12-14): replaced masked CNICs used as inputs in R7-a to R7-d and R7a-a to R7a-h with full made-up CNICs; masked CNICs stay only for what is shown on screen.
+- v7 (2026-12-14): corrected R7-c to use a different phone so it no longer contradicts R7a, and changed R9-c to use the full made-up CNIC as input with the masked form only in the expected message.
+- v8 (2026-12-14): added R5-h and R6-h for empty members and income fields, and an edge case that an empty field is a missing value, not 0.
