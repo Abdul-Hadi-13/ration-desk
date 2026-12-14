@@ -53,9 +53,15 @@ export type RationDesk = {
   getData(): DeskData;
 };
 
-type SavedData = {
+type SavedDataV1 = {
   version: 1;
   families: Family[];
+};
+
+type SavedDataV2 = {
+  version: 2;
+  families: Family[];
+  stock: Record<Item, number>;
 };
 
 const NAME_ERROR =
@@ -158,12 +164,43 @@ function copyFamily(family: Family): Family {
   return { ...family };
 }
 
-function isSavedData(value: unknown): value is SavedData {
+function emptyStock(): Record<Item, number> {
+  return { flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 };
+}
+
+function copyStock(stock: Record<Item, number>): Record<Item, number> {
+  return { ...stock };
+}
+
+function isStockRecord(value: unknown): value is Record<Item, number> {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const record = value as Record<string, unknown>;
+  return ITEMS.every((item) => {
+    const quantity = record[item];
+    return typeof quantity === "number" && Number.isInteger(quantity) && quantity >= 0;
+  });
+}
+
+function isSavedDataV1(value: unknown): value is SavedDataV1 {
   if (!value || typeof value !== "object") {
     return false;
   }
   const record = value as { version?: unknown; families?: unknown };
   return record.version === 1 && Array.isArray(record.families);
+}
+
+function isSavedDataV2(value: unknown): value is SavedDataV2 {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const record = value as { version?: unknown; families?: unknown; stock?: unknown };
+  return (
+    record.version === 2 &&
+    Array.isArray(record.families) &&
+    isStockRecord(record.stock)
+  );
 }
 
 /** Hides the middle of a CNIC: "42101-1234567-1" becomes "42101-*******-1". */
@@ -176,9 +213,15 @@ export function maskCnic(cnic: string): string {
  * Each desk keeps its own data: two desks never share families, stock or slips.
  */
 export function createRationDesk(saved?: DeskData): RationDesk {
-  const families: Family[] = isSavedData(saved)
+  const families: Family[] = isSavedDataV2(saved)
     ? saved.families.map((family) => ({ ...family }))
-    : [];
+    : isSavedDataV1(saved)
+      ? saved.families.map((family) => ({ ...family }))
+      : [];
+
+  const stock: Record<Item, number> = isSavedDataV2(saved)
+    ? copyStock(saved.stock)
+    : emptyStock();
 
   return {
     registerFamily(input: FamilyInput): Result<{ status: Status }> {
@@ -201,12 +244,13 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return found ? copyFamily(found) : undefined;
     },
 
-    addStock(_item: string, _quantity: number): Result {
-      throw new Error("Not built yet");
+    addStock(item: string, quantity: number): Result {
+      stock[item as Item] += quantity;
+      return { ok: true };
     },
 
     getStock(): Record<Item, number> {
-      throw new Error("Not built yet");
+      return copyStock(stock);
     },
 
     getLowStockItems(): Item[] {
@@ -225,7 +269,11 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     },
 
     getData(): DeskData {
-      return { version: 1, families: families.map(copyFamily) };
+      return {
+        version: 2,
+        families: families.map(copyFamily),
+        stock: copyStock(stock),
+      };
     },
   };
 }
