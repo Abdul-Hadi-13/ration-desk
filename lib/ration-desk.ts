@@ -58,6 +58,11 @@ type SavedData = {
   families: Family[];
 };
 
+type Stock = Record<Item, number>;
+
+const SMALL_PACKAGE: Stock = { flour: 10, rice: 5, sugar: 2, oil: 2, daal: 2 };
+const LARGE_PACKAGE: Stock = { flour: 20, rice: 10, sugar: 4, oil: 4, daal: 4 };
+
 const NAME_ERROR =
   "Name must be 2 to 60 characters using letters, spaces, full stop, hyphen or apostrophe.";
 const CNIC_ERROR = "CNIC must be 5 digits, a dash, 7 digits, a dash and 1 digit.";
@@ -67,6 +72,8 @@ const MEMBERS_ERROR = "Family members must be a whole number from 1 to 20.";
 const INCOME_ERROR = "Income must be a whole number of rupees from 0 to 10,000,000.";
 const DUPLICATE_PHONE_ERROR =
   "This phone number is already registered. Check the number you typed; if it is correct, ask the supervisor.";
+const ITEM_ERROR = `Item must be one of: ${ITEMS.join(", ")}.`;
+const QUANTITY_ERROR = "Quantity must be a whole number greater than 0.";
 
 function cleanName(name: string): string {
   return name.trim().replace(/\s+/g, " ");
@@ -116,6 +123,34 @@ function decideStatus(members: number, income: number): Status {
     return "review";
   }
   return "not_eligible";
+}
+
+function emptyStock(): Stock {
+  const stock = {} as Stock;
+  for (const item of ITEMS) {
+    stock[item] = 0;
+  }
+  return stock;
+}
+
+function copyStock(stock: Stock): Stock {
+  return { ...stock };
+}
+
+function isValidItem(item: string): item is Item {
+  return (ITEMS as readonly string[]).includes(item);
+}
+
+function isValidQuantity(quantity: number): boolean {
+  return Number.isInteger(quantity) && quantity > 0;
+}
+
+function packageForMembers(members: number): Stock {
+  return { ...(members <= 4 ? SMALL_PACKAGE : LARGE_PACKAGE) };
+}
+
+function formatSlipNumber(number: number): string {
+  return `S-${String(number).padStart(4, "0")}`;
 }
 
 function collectErrors(input: FamilyInput, families: Family[]): string[] {
@@ -179,6 +214,8 @@ export function createRationDesk(saved?: DeskData): RationDesk {
   const families: Family[] = isSavedData(saved)
     ? saved.families.map((family) => ({ ...family }))
     : [];
+  let stock: Stock = emptyStock();
+  let nextSlipNumber = 1;
 
   return {
     registerFamily(input: FamilyInput): Result<{ status: Status }> {
@@ -201,12 +238,19 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return found ? copyFamily(found) : undefined;
     },
 
-    addStock(_item: string, _quantity: number): Result {
-      throw new Error("Not built yet");
+    addStock(item: string, quantity: number): Result {
+      if (!isValidItem(item)) {
+        return { ok: false, error: ITEM_ERROR };
+      }
+      if (!isValidQuantity(quantity)) {
+        return { ok: false, error: QUANTITY_ERROR };
+      }
+      stock[item] += quantity;
+      return { ok: true };
     },
 
     getStock(): Record<Item, number> {
-      throw new Error("Not built yet");
+      return copyStock(stock);
     },
 
     getLowStockItems(): Item[] {
@@ -214,10 +258,22 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     },
 
     distribute(
-      _cnic: string,
-      _date: string,
+      cnic: string,
+      date: string,
     ): Result<{ slip: string; package: Record<Item, number> }> {
-      throw new Error("Not built yet");
+      const family = findFamilyByCnic(families, cnic);
+      if (!family) {
+        return { ok: false, error: "This CNIC is not registered." };
+      }
+
+      const amounts = packageForMembers(family.members);
+      for (const item of ITEMS) {
+        stock[item] -= amounts[item];
+      }
+
+      const slip = formatSlipNumber(nextSlipNumber);
+      nextSlipNumber += 1;
+      return { ok: true, slip, package: amounts };
     },
 
     getMonthlyReport(_month: string): MonthlyReport {
