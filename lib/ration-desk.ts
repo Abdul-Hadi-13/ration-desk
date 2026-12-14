@@ -53,9 +53,15 @@ export type RationDesk = {
   getData(): DeskData;
 };
 
-type SavedData = {
+type SavedDataV1 = {
   version: 1;
   families: Family[];
+};
+
+type SavedDataV2 = {
+  version: 2;
+  families: Family[];
+  stock: Record<Item, number>;
 };
 
 const NAME_ERROR =
@@ -67,6 +73,36 @@ const MEMBERS_ERROR = "Family members must be a whole number from 1 to 20.";
 const INCOME_ERROR = "Income must be a whole number of rupees from 0 to 10,000,000.";
 const DUPLICATE_PHONE_ERROR =
   "This phone number is already registered. Check the number you typed; if it is correct, ask the supervisor.";
+const ITEM_ERROR = `Item must be one of: ${ITEMS.join(", ")}.`;
+const QUANTITY_ERROR = "Quantity must be a whole number above 0.";
+
+const LOW_STOCK_LEVELS: Record<Item, number> = {
+  flour: 40,
+  rice: 20,
+  sugar: 8,
+  oil: 8,
+  daal: 8,
+};
+
+export const SMALL_PACKAGE: Record<Item, number> = {
+  flour: 10,
+  rice: 5,
+  sugar: 2,
+  oil: 2,
+  daal: 2,
+};
+
+export const LARGE_PACKAGE: Record<Item, number> = {
+  flour: 20,
+  rice: 10,
+  sugar: 4,
+  oil: 4,
+  daal: 4,
+};
+
+export function decidePackage(members: number): "small" | "large" {
+  return members <= 4 ? "small" : "large";
+}
 
 function cleanName(name: string): string {
   return name.trim().replace(/\s+/g, " ");
@@ -158,12 +194,49 @@ function copyFamily(family: Family): Family {
   return { ...family };
 }
 
-function isSavedData(value: unknown): value is SavedData {
+function emptyStock(): Record<Item, number> {
+  return { flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 };
+}
+
+function copyStock(stock: Record<Item, number>): Record<Item, number> {
+  return {
+    flour: stock.flour,
+    rice: stock.rice,
+    sugar: stock.sugar,
+    oil: stock.oil,
+    daal: stock.daal,
+  };
+}
+
+function isStockRecord(value: unknown): value is Record<Item, number> {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const record = value as Record<string, unknown>;
+  return ITEMS.every((item) => {
+    const quantity = record[item];
+    return typeof quantity === "number" && Number.isInteger(quantity) && quantity >= 0;
+  });
+}
+
+function isSavedDataV1(value: unknown): value is SavedDataV1 {
   if (!value || typeof value !== "object") {
     return false;
   }
   const record = value as { version?: unknown; families?: unknown };
   return record.version === 1 && Array.isArray(record.families);
+}
+
+function isSavedDataV2(value: unknown): value is SavedDataV2 {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const record = value as { version?: unknown; families?: unknown; stock?: unknown };
+  return (
+    record.version === 2 &&
+    Array.isArray(record.families) &&
+    isStockRecord(record.stock)
+  );
 }
 
 /** Hides the middle of a CNIC: "42101-1234567-1" becomes "42101-*******-1". */
@@ -176,9 +249,15 @@ export function maskCnic(cnic: string): string {
  * Each desk keeps its own data: two desks never share families, stock or slips.
  */
 export function createRationDesk(saved?: DeskData): RationDesk {
-  const families: Family[] = isSavedData(saved)
+  const families: Family[] = isSavedDataV2(saved)
     ? saved.families.map((family) => ({ ...family }))
-    : [];
+    : isSavedDataV1(saved)
+      ? saved.families.map((family) => ({ ...family }))
+      : [];
+
+  const stock: Record<Item, number> = isSavedDataV2(saved)
+    ? copyStock(saved.stock)
+    : emptyStock();
 
   return {
     registerFamily(input: FamilyInput): Result<{ status: Status }> {
@@ -201,16 +280,31 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return found ? copyFamily(found) : undefined;
     },
 
-    addStock(_item: string, _quantity: number): Result {
-      throw new Error("Not built yet");
+    addStock(item: string, quantity: number): Result {
+      const errors: string[] = [];
+      const validItem = (ITEMS as readonly string[]).includes(item);
+      const validQuantity = Number.isInteger(quantity) && quantity > 0;
+
+      if (!validItem) {
+        errors.push(ITEM_ERROR);
+      }
+      if (!validQuantity) {
+        errors.push(QUANTITY_ERROR);
+      }
+      if (errors.length > 0) {
+        return { ok: false, error: errors.join("\n") };
+      }
+
+      stock[item as Item] += quantity;
+      return { ok: true };
     },
 
     getStock(): Record<Item, number> {
-      throw new Error("Not built yet");
+      return copyStock(stock);
     },
 
     getLowStockItems(): Item[] {
-      throw new Error("Not built yet");
+      return ITEMS.filter((item) => stock[item] <= LOW_STOCK_LEVELS[item]);
     },
 
     distribute(
@@ -225,7 +319,11 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     },
 
     getData(): DeskData {
-      return { version: 1, families: families.map(copyFamily) };
+      return {
+        version: 2,
+        families: families.map(copyFamily),
+        stock: copyStock(stock),
+      };
     },
   };
 }
