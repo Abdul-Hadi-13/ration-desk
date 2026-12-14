@@ -4,8 +4,8 @@
 
 > Each task takes 30 minutes or less. Write tests before code. Tick [x] only when the check passes.
 
-- [ ] 1 (R22): Write fixed test data/helpers and tests R22-a to R22-f for served-family counts: zero, one, two, refused review family, other months, and refused duplicate. | Files: `tests/04-report.test.ts` | Done when: the six tests run and fail because the report rule is still the `Not built yet` stub.
-- [ ] 2 (R22): Write tests R22-g to R22-o for report-month limits: 01, 00, 02, 12, 13, 11, one-digit month, three-digit month, and empty month. | Files: `tests/04-report.test.ts` | Done when: the nine tests run and fail before month validation exists.
+- [x] 1 (R22): Write fixed test data/helpers and tests R22-a to R22-f for served-family counts: zero, one, two, refused review family, other months, and refused duplicate. | Files: `tests/04-report.test.ts` | Done when: the six tests run and fail because the report rule is still the `Not built yet` stub.
+- [x] 2 (R22): Write tests R22-g to R22-o for report-month limits: 01, 00, 02, 12, 13, 11, one-digit month, three-digit month, and empty month. | Files: `tests/04-report.test.ts` | Done when: the nine tests run and fail before month validation exists.
 - [ ] 3 (R22): Change `getMonthlyReport` to return a `Result`, add exact `YYYY-MM` validation, and refuse invalid months with one clear message and no report. | Files: `lib/ration-desk.ts` | Done when: R22-g to R22-o pass and no report test throws.
 - [ ] 4 (R22): Build `familiesServed` from saved successful distributions for the requested month; count distinct family CNICs and ignore refusals and other months. | Files: `lib/ration-desk.ts` | Done when: R22-a to R22-f pass and earlier Feature 1-3 tests still pass.
 - [ ] 5 (R23): Write tests R23-a to R23-f for all five areas, zero counts, one and two served families in one area, review/not-eligible exclusion, and no cross-area counting. | Files: `tests/04-report.test.ts` | Done when: the six tests run and fail before byArea is built.
