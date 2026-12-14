@@ -53,6 +53,22 @@ export type RationDesk = {
   getData(): DeskData;
 };
 
+function cleanName(name: string): string {
+  return name.trim().replace(/\s+/g, " ");
+}
+
+function isValidName(name: string): boolean {
+  const cleaned = cleanName(name);
+  if (cleaned.length < 2 || cleaned.length > 60) {
+    return false;
+  }
+  return /^[\p{L} .'-]+$/u.test(cleaned);
+}
+
+function copyFamily(family: Family): Family {
+  return { ...family };
+}
+
 /** Hides the middle of a CNIC: "42101-1234567-1" becomes "42101-*******-1". */
 export function maskCnic(cnic: string): string {
   throw new Error("Not built yet");
@@ -62,6 +78,59 @@ export function maskCnic(cnic: string): string {
  * Makes a desk. With saved data (from getData), it continues from that data.
  * Each desk keeps its own data: two desks never share families, stock or slips.
  */
-export function createRationDesk(saved?: DeskData): RationDesk {
-  throw new Error("Not built yet");
+export function createRationDesk(_saved?: DeskData): RationDesk {
+  const families: Family[] = [];
+
+  return {
+    registerFamily(input: FamilyInput): Result<{ status: Status }> {
+      const name = cleanName(input.name);
+      if (!isValidName(input.name)) {
+        return {
+          ok: false,
+          error:
+            "Name must be 2 to 60 characters using letters, spaces, full stop, hyphen or apostrophe.",
+        };
+      }
+
+      const family: Family = {
+        ...input,
+        name,
+        status: "eligible",
+      };
+      families.push(family);
+      return { ok: true, status: family.status };
+    },
+
+    getFamily(cnic: string): Family | undefined {
+      const found = families.find((family) => family.cnic === cnic);
+      return found ? copyFamily(found) : undefined;
+    },
+
+    addStock(_item: string, _quantity: number): Result {
+      throw new Error("Not built yet");
+    },
+
+    getStock(): Record<Item, number> {
+      throw new Error("Not built yet");
+    },
+
+    getLowStockItems(): Item[] {
+      throw new Error("Not built yet");
+    },
+
+    distribute(
+      _cnic: string,
+      _date: string,
+    ): Result<{ slip: string; package: Record<Item, number> }> {
+      throw new Error("Not built yet");
+    },
+
+    getMonthlyReport(_month: string): MonthlyReport {
+      throw new Error("Not built yet");
+    },
+
+    getData(): DeskData {
+      return { version: 1, families: families.map(copyFamily) };
+    },
+  };
 }
