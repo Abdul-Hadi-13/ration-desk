@@ -5,7 +5,7 @@
 > Each task takes 30 minutes or less. Write tests before code. Tick [x] only when the check passes.
 
 - [x] 1 (R16): Write test R16-a for an eligible family receiving ration and fixed test data/helpers (new desk, eligible/review/not-eligible families, stock setup) in `tests/03-distribution.test.ts`. | Files: `tests/03-distribution.test.ts` | Done when: the test runs and fails because distribution rules are not built yet.
-- [ ] 2 (R16): Implement the smallest `distribute` path for an eligible registered family with enough stock: find family, pick Small/Large package, deduct stock, return `ok` with slip/package. Keep it minimal but do not break Feature 1. | Files: `lib/ration-desk.ts` | Done when: R16-a passes.
+- [x] 2 (R16): Implement the smallest `distribute` path for an eligible registered family with enough stock: find family, pick Small/Large package, deduct stock, return `ok` with slip/package. Keep it minimal but do not break Feature 1. | Files: `lib/ration-desk.ts` | Done when: R16-a passes.
 - [ ] 3 (R16): Write tests R16-b, R16-c, R16-d for review/not-eligible refusals and different messages. | Files: `tests/03-distribution.test.ts` | Done when: the new tests run and fail.
 - [ ] 4 (R16): Add eligibility refusals for `review` and `not_eligible` with the two different messages; change nothing on refusal. | Files: `lib/ration-desk.ts` | Done when: R16-a to R16-d pass.
 - [ ] 5 (R16a): Write tests R16a-a, R16a-b, R16a-c for check order (date before not-registered, review before stock, already-received before stock). | Files: `tests/03-distribution.test.ts` | Done when: the new tests run and fail for the wrong reason/order.
