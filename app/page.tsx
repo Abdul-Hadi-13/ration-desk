@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   AREAS,
@@ -119,6 +120,7 @@ export default function Home() {
           Families
         </a>
         <a href="/stock">Stock</a>
+        <Link href="/distribution">Distribution</Link>
       </nav>
 
       <section className="card">
