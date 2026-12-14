@@ -19,4 +19,4 @@
 - [x] 13 (UI behavior): Wire `/stock` to desk logic (`addStock`, `getStock`, `getLowStockItems`) with newline-split errors, success message, and browser-storage load/save of `getData()`; reload preserves families+stock. | Files: `app/stock/page.tsx` | Done when: manual checks for R12/R14/R11-f pass and reload keeps data.
 - [x] 14 (R11-R15): Run `npm test` and `npm run build`, then tick every task above. | Files: `specs/02-stock/tasks.md` | Done when: both commands pass and every task is ticked.
 
-> New exports proposed for lead confirmation (not in AGENTS.md section 9): `decidePackage`, `SMALL_PACKAGE`, `LARGE_PACKAGE`. Do not add them to AGENTS.md in this feature; ask the lead to update section 9.
+> New exports proposed for lead confirmation (not in AGENTS.md section 9): `decidePackage`, `SMALL_PACKAGE`, `LARGE_PACKAGE`. Do not add them to AGENTS.md in this feature; ask the lead to update section 9..

@@ -19,6 +19,7 @@ function newDesk(saved?: DeskData): RationDesk {
   return createRationDesk(saved);
 }
 
+
 function errorOf(result: Result): string {
   expect(result.ok).toBe(false);
   if (result.ok) {
