@@ -5,7 +5,7 @@
  * so keep every name, input and output below. You build the insides.
  *
  * Rules for this file:
- * - Only rules and data here. No React, no page code, no localStorage, no database.
+ * - Only rules and data here. No React, no page code, no browser storage, no database.
  * - Every function returns a result. It never shows anything on the screen.
  */
 
@@ -39,7 +39,7 @@ export type MonthlyReport = {
   notServed: string[]; // CNICs of eligible families not served in this month, in the order they were registered
 };
 
-/** All saved data. The page saves this (for example in localStorage) and gives it back next time. */
+/** All saved data. The page saves this (for example in browser storage) and gives it back next time. */
 export type DeskData = unknown;
 
 export type RationDesk = {
@@ -53,6 +53,21 @@ export type RationDesk = {
   getData(): DeskData;
 };
 
+type SavedData = {
+  version: 1;
+  families: Family[];
+};
+
+const NAME_ERROR =
+  "Name must be 2 to 60 characters using letters, spaces, full stop, hyphen or apostrophe.";
+const CNIC_ERROR = "CNIC must be 5 digits, a dash, 7 digits, a dash and 1 digit.";
+const PHONE_ERROR = "Phone must be 11 digits and start with 03.";
+const AREA_ERROR = `Area must be one of: ${AREAS.join(", ")}.`;
+const MEMBERS_ERROR = "Family members must be a whole number from 1 to 20.";
+const INCOME_ERROR = "Income must be a whole number of rupees from 0 to 10,000,000.";
+const DUPLICATE_PHONE_ERROR =
+  "This phone number is already registered. Check the number you typed; if it is correct, ask the supervisor.";
+
 function cleanName(name: string): string {
   return name.trim().replace(/\s+/g, " ");
 }
@@ -65,44 +80,124 @@ function isValidName(name: string): boolean {
   return /^[\p{L} .'-]+$/u.test(cleaned);
 }
 
+function isValidCnic(cnic: string): boolean {
+  return /^\d{5}-\d{7}-\d$/.test(cnic);
+}
+
+function isValidPhone(phone: string): boolean {
+  return /^03\d{9}$/.test(phone);
+}
+
+function isValidArea(area: string): boolean {
+  return (AREAS as readonly string[]).includes(area);
+}
+
+function isValidMembers(members: number): boolean {
+  return Number.isInteger(members) && members >= 1 && members <= 20;
+}
+
+function isValidIncome(income: number): boolean {
+  return Number.isInteger(income) && income >= 0 && income <= 10_000_000;
+}
+
+function findFamilyByCnic(families: Family[], cnic: string): Family | undefined {
+  return families.find((family) => family.cnic === cnic);
+}
+
+function findFamilyByPhone(families: Family[], phone: string): Family | undefined {
+  return families.find((family) => family.phone === phone);
+}
+
+function decideStatus(members: number, income: number): Status {
+  if (income <= 8000 * members) {
+    return "eligible";
+  }
+  if (income <= 12000 * members) {
+    return "review";
+  }
+  return "not_eligible";
+}
+
+function collectErrors(input: FamilyInput, families: Family[]): string[] {
+  const errors: string[] = [];
+
+  if (!isValidName(input.name)) {
+    errors.push(NAME_ERROR);
+  }
+  if (!isValidCnic(input.cnic)) {
+    errors.push(CNIC_ERROR);
+  }
+  if (!isValidPhone(input.phone)) {
+    errors.push(PHONE_ERROR);
+  }
+  if (!isValidArea(input.area)) {
+    errors.push(AREA_ERROR);
+  }
+  if (!isValidMembers(input.members)) {
+    errors.push(MEMBERS_ERROR);
+  }
+  if (!isValidIncome(input.income)) {
+    errors.push(INCOME_ERROR);
+  }
+
+  if (isValidCnic(input.cnic) && findFamilyByCnic(families, input.cnic)) {
+    errors.push(`This CNIC is already registered: ${maskCnic(input.cnic)}.`);
+  }
+  if (isValidPhone(input.phone) && findFamilyByPhone(families, input.phone)) {
+    errors.push(DUPLICATE_PHONE_ERROR);
+  }
+
+  return errors;
+}
+
+function joinErrors(errors: string[]): string {
+  return errors.join("\n");
+}
+
 function copyFamily(family: Family): Family {
   return { ...family };
 }
 
+function isSavedData(value: unknown): value is SavedData {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const record = value as { version?: unknown; families?: unknown };
+  return record.version === 1 && Array.isArray(record.families);
+}
+
 /** Hides the middle of a CNIC: "42101-1234567-1" becomes "42101-*******-1". */
 export function maskCnic(cnic: string): string {
-  throw new Error("Not built yet");
+  return `${cnic.slice(0, 5)}-*******-${cnic.slice(-1)}`;
 }
 
 /**
  * Makes a desk. With saved data (from getData), it continues from that data.
  * Each desk keeps its own data: two desks never share families, stock or slips.
  */
-export function createRationDesk(_saved?: DeskData): RationDesk {
-  const families: Family[] = [];
+export function createRationDesk(saved?: DeskData): RationDesk {
+  const families: Family[] = isSavedData(saved)
+    ? saved.families.map((family) => ({ ...family }))
+    : [];
 
   return {
     registerFamily(input: FamilyInput): Result<{ status: Status }> {
-      const name = cleanName(input.name);
-      if (!isValidName(input.name)) {
-        return {
-          ok: false,
-          error:
-            "Name must be 2 to 60 characters using letters, spaces, full stop, hyphen or apostrophe.",
-        };
+      const errors = collectErrors(input, families);
+      if (errors.length > 0) {
+        return { ok: false, error: joinErrors(errors) };
       }
 
       const family: Family = {
         ...input,
-        name,
-        status: "eligible",
+        name: cleanName(input.name),
+        status: decideStatus(input.members, input.income),
       };
       families.push(family);
       return { ok: true, status: family.status };
     },
 
     getFamily(cnic: string): Family | undefined {
-      const found = families.find((family) => family.cnic === cnic);
+      const found = findFamilyByCnic(families, cnic);
       return found ? copyFamily(found) : undefined;
     },
 
