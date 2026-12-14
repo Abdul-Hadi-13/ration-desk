@@ -74,6 +74,9 @@ const DUPLICATE_PHONE_ERROR =
   "This phone number is already registered. Check the number you typed; if it is correct, ask the supervisor.";
 const ITEM_ERROR = `Item must be one of: ${ITEMS.join(", ")}.`;
 const QUANTITY_ERROR = "Quantity must be a whole number greater than 0.";
+const REVIEW_ERROR =
+  "This family is marked for review. A supervisor must check it first.";
+const NOT_ELIGIBLE_ERROR = "This family is not eligible for ration.";
 
 function cleanName(name: string): string {
   return name.trim().replace(/\s+/g, " ");
@@ -264,6 +267,12 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       const family = findFamilyByCnic(families, cnic);
       if (!family) {
         return { ok: false, error: "This CNIC is not registered." };
+      }
+      if (family.status === "review") {
+        return { ok: false, error: REVIEW_ERROR };
+      }
+      if (family.status === "not_eligible") {
+        return { ok: false, error: NOT_ELIGIBLE_ERROR };
       }
 
       const amounts = packageForMembers(family.members);

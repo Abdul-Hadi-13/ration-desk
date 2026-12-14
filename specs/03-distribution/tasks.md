@@ -6,9 +6,9 @@
 
 - [x] 1 (R16): Write test R16-a for an eligible family receiving ration and fixed test data/helpers (new desk, eligible/review/not-eligible families, stock setup) in `tests/03-distribution.test.ts`. | Files: `tests/03-distribution.test.ts` | Done when: the test runs and fails because distribution rules are not built yet.
 - [x] 2 (R16): Implement the smallest `distribute` path for an eligible registered family with enough stock: find family, pick Small/Large package, deduct stock, return `ok` with slip/package. Keep it minimal but do not break Feature 1. | Files: `lib/ration-desk.ts` | Done when: R16-a passes.
-- [ ] 3 (R16): Write tests R16-b, R16-c, R16-d for review/not-eligible refusals and different messages. | Files: `tests/03-distribution.test.ts` | Done when: the new tests run and fail.
-- [ ] 4 (R16): Add eligibility refusals for `review` and `not_eligible` with the two different messages; change nothing on refusal. | Files: `lib/ration-desk.ts` | Done when: R16-a to R16-d pass.
-- [ ] 5 (R16a): Write tests R16a-a, R16a-b, R16a-c for check order (date before not-registered, review before stock, already-received before stock). | Files: `tests/03-distribution.test.ts` | Done when: the new tests run and fail for the wrong reason/order.
+- [x] 3 (R16): Write tests R16-b, R16-c, R16-d for review/not-eligible refusals and different messages. | Files: `tests/03-distribution.test.ts` | Done when: the new tests run and fail.
+- [x] 4 (R16): Add eligibility refusals for `review` and `not_eligible` with the two different messages; change nothing on refusal. | Files: `lib/ration-desk.ts` | Done when: R16-a to R16-d pass.
+- [x] 5 (R16a): Write tests R16a-a, R16a-b, R16a-c for check order (date before not-registered, review before stock, already-received before stock). | Files: `tests/03-distribution.test.ts` | Done when: the new tests run and fail for the wrong reason/order.
 - [ ] 6 (R16a): Enforce R16a reason order in `distribute` so only the first failing reason is returned. | Files: `lib/ration-desk.ts` | Done when: R16a-a to R16a-c pass and earlier R16 tests still pass.
 - [ ] 7 (R17): Write tests R17-a, R17-b, R17-c, R17-d for not-registered CNIC, no trimming, wrong-format-as-not-registered, and no CNIC in message. | Files: `tests/03-distribution.test.ts` | Done when: the new tests run and fail.
 - [ ] 8 (R17): Add not-registered handling (exact CNIC lookup, no trim/correction) with a message that contains no CNIC at all. | Files: `lib/ration-desk.ts` | Done when: R17-a to R17-d pass.
