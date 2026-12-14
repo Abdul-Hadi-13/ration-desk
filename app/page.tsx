@@ -10,6 +10,7 @@ import {
   type Status,
 } from "@/lib/ration-desk";
 
+
 const STATUS_LABELS: Record<Status, string> = {
   eligible: "eligible",
   review: "review",
@@ -114,9 +115,13 @@ export default function Home() {
       <h1>Ration Desk</h1>
       <p className="subtitle">Register families for monthly ration support.</p>
 
-      <p>
-        <Link href="/distribution">Go to distribution day</Link>
-      </p>
+      <nav className="menu" aria-label="Main menu">
+        <a href="/" aria-current="page">
+          Families
+        </a>
+        <a href="/stock">Stock</a>
+        <Link href="/distribution">Distribution</Link>
+      </nav>
 
       <section className="card">
         <h2>Register a family</h2>

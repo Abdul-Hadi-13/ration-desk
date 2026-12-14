@@ -64,7 +64,7 @@ type DistributionRecord = {
   amounts: Stock;
 };
 
-type SavedData = {
+type SavedDataV1 = {
   version: 1;
   families: Family[];
   stock?: Stock;
@@ -72,8 +72,13 @@ type SavedData = {
   nextSlipNumber?: number;
 };
 
-const SMALL_PACKAGE: Stock = { flour: 10, rice: 5, sugar: 2, oil: 2, daal: 2 };
-const LARGE_PACKAGE: Stock = { flour: 20, rice: 10, sugar: 4, oil: 4, daal: 4 };
+type SavedDataV2 = {
+  version: 2;
+  families: Family[];
+  stock: Stock;
+  distributions?: DistributionRecord[];
+  nextSlipNumber?: number;
+};
 
 const NAME_ERROR =
   "Name must be 2 to 60 characters using letters, spaces, full stop, hyphen or apostrophe.";
@@ -85,13 +90,41 @@ const INCOME_ERROR = "Income must be a whole number of rupees from 0 to 10,000,0
 const DUPLICATE_PHONE_ERROR =
   "This phone number is already registered. Check the number you typed; if it is correct, ask the supervisor.";
 const ITEM_ERROR = `Item must be one of: ${ITEMS.join(", ")}.`;
-const QUANTITY_ERROR = "Quantity must be a whole number greater than 0.";
+const QUANTITY_ERROR = "Quantity must be a whole number above 0.";
 const REVIEW_ERROR =
   "This family is marked for review. A supervisor must check it first.";
 const NOT_ELIGIBLE_ERROR = "This family is not eligible for ration.";
 const DATE_ERROR = "Date must be a real date in YYYY-MM-DD format.";
 const NOT_REGISTERED_ERROR = "This CNIC is not registered.";
 const ALREADY_RECEIVED_ERROR = "This family has already received ration this month.";
+
+const LOW_STOCK_LEVELS: Stock = {
+  flour: 40,
+  rice: 20,
+  sugar: 8,
+  oil: 8,
+  daal: 8,
+};
+
+export const SMALL_PACKAGE: Stock = {
+  flour: 10,
+  rice: 5,
+  sugar: 2,
+  oil: 2,
+  daal: 2,
+};
+
+export const LARGE_PACKAGE: Stock = {
+  flour: 20,
+  rice: 10,
+  sugar: 4,
+  oil: 4,
+  daal: 4,
+};
+
+export function decidePackage(members: number): "small" | "large" {
+  return members <= 4 ? "small" : "large";
+}
 
 function cleanName(name: string): string {
   return name.trim().replace(/\s+/g, " ");
@@ -193,10 +226,10 @@ function packageForMembers(members: number): {
   size: "Small" | "Large";
   amounts: Stock;
 } {
-  const size = members <= 4 ? "Small" : "Large";
+  const size = decidePackage(members) === "small" ? "Small" : "Large";
   return {
     size,
-    amounts: { ...(size === "Small" ? SMALL_PACKAGE : LARGE_PACKAGE) },
+    amounts: copyStock(size === "Small" ? SMALL_PACKAGE : LARGE_PACKAGE),
   };
 }
 
@@ -302,7 +335,26 @@ function copyDistribution(record: DistributionRecord): DistributionRecord {
   return { ...record, amounts: copyStock(record.amounts) };
 }
 
-function isSavedData(value: unknown): value is SavedData {
+function hasValidDistributionExtras(record: {
+  distributions?: unknown;
+  nextSlipNumber?: unknown;
+}): boolean {
+  if (
+    record.distributions !== undefined &&
+    (!Array.isArray(record.distributions) ||
+      !record.distributions.every(isDistributionRecord))
+  ) {
+    return false;
+  }
+  return (
+    record.nextSlipNumber === undefined ||
+    (typeof record.nextSlipNumber === "number" &&
+      Number.isInteger(record.nextSlipNumber) &&
+      record.nextSlipNumber >= 1)
+  );
+}
+
+function isSavedDataV1(value: unknown): value is SavedDataV1 {
   if (!value || typeof value !== "object") {
     return false;
   }
@@ -313,32 +365,33 @@ function isSavedData(value: unknown): value is SavedData {
     distributions?: unknown;
     nextSlipNumber?: unknown;
   };
-  if (
-    record.version !== 1 ||
-    !Array.isArray(record.families) ||
-    !record.families.every(isFamilyRecord)
-  ) {
+  return (
+    record.version === 1 &&
+    Array.isArray(record.families) &&
+    record.families.every(isFamilyRecord) &&
+    (record.stock === undefined || isStockRecord(record.stock)) &&
+    hasValidDistributionExtras(record)
+  );
+}
+
+function isSavedDataV2(value: unknown): value is SavedDataV2 {
+  if (!value || typeof value !== "object") {
     return false;
   }
-  if (record.stock !== undefined && !isStockRecord(record.stock)) {
-    return false;
-  }
-  if (
-    record.distributions !== undefined &&
-    (!Array.isArray(record.distributions) ||
-      !record.distributions.every(isDistributionRecord))
-  ) {
-    return false;
-  }
-  if (
-    record.nextSlipNumber !== undefined &&
-    (typeof record.nextSlipNumber !== "number" ||
-      !Number.isInteger(record.nextSlipNumber) ||
-      record.nextSlipNumber < 1)
-  ) {
-    return false;
-  }
-  return true;
+  const record = value as {
+    version?: unknown;
+    families?: unknown;
+    stock?: unknown;
+    distributions?: unknown;
+    nextSlipNumber?: unknown;
+  };
+  return (
+    record.version === 2 &&
+    Array.isArray(record.families) &&
+    record.families.every(isFamilyRecord) &&
+    isStockRecord(record.stock) &&
+    hasValidDistributionExtras(record)
+  );
 }
 
 /** Hides the middle of a CNIC: "42101-1234567-1" becomes "42101-*******-1". */
@@ -351,11 +404,17 @@ export function maskCnic(cnic: string): string {
  * Each desk keeps its own data: two desks never share families, stock or slips.
  */
 export function createRationDesk(saved?: DeskData): RationDesk {
-  const savedData = isSavedData(saved) ? saved : undefined;
+  const savedV1 = isSavedDataV1(saved) ? saved : undefined;
+  const savedV2 = isSavedDataV2(saved) ? saved : undefined;
+  const savedData = savedV2 ?? savedV1;
   const families: Family[] = savedData
     ? savedData.families.map(copyFamily)
     : [];
-  const stock: Stock = savedData?.stock ? copyStock(savedData.stock) : emptyStock();
+  const stock: Stock = savedV2
+    ? copyStock(savedV2.stock)
+    : savedV1?.stock
+      ? copyStock(savedV1.stock)
+      : emptyStock();
   const distributions: DistributionRecord[] = savedData?.distributions
     ? savedData.distributions.map(copyDistribution)
     : [];
@@ -383,13 +442,21 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     },
 
     addStock(item: string, quantity: number): Result {
-      if (!isValidItem(item)) {
-        return { ok: false, error: ITEM_ERROR };
+      const errors: string[] = [];
+      const validItem = isValidItem(item);
+      const validQuantity = isValidQuantity(quantity);
+
+      if (!validItem) {
+        errors.push(ITEM_ERROR);
       }
-      if (!isValidQuantity(quantity)) {
-        return { ok: false, error: QUANTITY_ERROR };
+      if (!validQuantity) {
+        errors.push(QUANTITY_ERROR);
       }
-      stock[item] += quantity;
+      if (errors.length > 0) {
+        return { ok: false, error: errors.join("\n") };
+      }
+
+      stock[item as Item] += quantity;
       return { ok: true };
     },
 
@@ -398,7 +465,7 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     },
 
     getLowStockItems(): Item[] {
-      return ITEMS.filter((item) => stock[item] <= LARGE_PACKAGE[item] * 2);
+      return ITEMS.filter((item) => stock[item] <= LOW_STOCK_LEVELS[item]);
     },
 
     distribute(
@@ -460,7 +527,7 @@ export function createRationDesk(saved?: DeskData): RationDesk {
 
     getData(): DeskData {
       return {
-        version: 1,
+        version: 2,
         families: families.map(copyFamily),
         stock: copyStock(stock),
         distributions: distributions.map(copyDistribution),
