@@ -1,0 +1,22 @@
+# Tasks: Manage stock
+
+- Plan: specs/02-stock/plan.md
+
+> Each task takes 30 minutes or less. Write tests before code. Tick [x] only when the check passes.
+
+- [ ] 1 (R11): Write `tests/02-stock.test.ts` with shared helpers and tests R11-a to R11-f (new desk zeros, units/order via `ITEMS` + stock values, item independence, two desks independent, restore saved stock). | Files: `tests/02-stock.test.ts` | Done when: the new tests run and fail on missing stock behavior.
+- [ ] 2 (R11): Implement stock state in `createRationDesk` closure (`emptyStock()` with all five `ITEMS` at 0), implement `getStock()` returning a copy, and wire saved-data restore so valid saved stock is loaded. | Files: `lib/ration-desk.ts` | Done when: R11-a to R11-f pass.
+- [ ] 3 (R12): Write tests R12-a to R12-l (add, accumulate, min/below/above, negative, decimal, empty/NaN quantity, bad item, exact-case item, both wrong, no upper limit). | Files: `tests/02-stock.test.ts` | Done when: the new tests run and invalid/add cases fail as expected.
+- [ ] 4 (R12): Implement `addStock` with exact item check against `ITEMS` and quantity check (`Number.isInteger` and > 0). On valid input add to existing amount; on invalid input return clear message(s) and change nothing. Join item+quantity errors with `\n` (item message first). | Files: `lib/ration-desk.ts` | Done when: R12-a to R12-l pass and R11 tests still pass.
+- [ ] 5 (R13): Write tests R13-a to R13-f. Use exported package constants for R13-a/b amounts and `decidePackage(members)` for R13-c..f. | Files: `tests/02-stock.test.ts` | Done when: tests run and fail on missing package exports/logic.
+- [ ] 6 (R13): Add `decidePackage(members)` and package amount constants (`SMALL_PACKAGE`, `LARGE_PACKAGE`) in `lib/ration-desk.ts`. These are new exports not in AGENTS.md section 9; ask lead to confirm and update AGENTS.md section 9 (do not edit AGENTS.md). | Files: `lib/ration-desk.ts` | Done when: R13-a to R13-f pass.
+- [ ] 7 (R14): Write tests R14-a to R14-k for low-stock thresholds and warning composition (`getLowStockItems()` names in `ITEMS` order; exact-at-level is low; clears after add). | Files: `tests/02-stock.test.ts` | Done when: tests run and fail on missing low-stock logic.
+- [ ] 8 (R14): Implement `getLowStockItems()` using per-item low levels (flour 40, rice 20, sugar 8, oil 8, daal 8) and return low items in `ITEMS` order. | Files: `lib/ration-desk.ts` | Done when: R14-a to R14-k pass and earlier tests still pass.
+- [ ] 9 (R15): Write tests R15-a to R15-d (starts at zero, refused negative/zero add never reduces or changes other items). | Files: `tests/02-stock.test.ts` | Done when: tests run and pass or expose any regression.
+- [ ] 10 (R15): Confirm/fix `addStock` so refused actions never mutate stock and valid adds only increase amounts. | Files: `lib/ration-desk.ts` | Done when: R15-a to R15-d pass.
+- [ ] 11 (R11 persistence): Update saved-data guard/loading to support v2 `{version:2,families,stock}` and accept v1 `{version:1,families}` by restoring families and starting stock at zeros. `getData()` returns a v2 copy. Invalid saved data starts empty. | Files: `lib/ration-desk.ts` | Done when: R11-f passes, old v1-shaped data keeps families with zero stock, invalid data starts empty, and existing Feature 1 tests still pass.
+- [ ] 12 (UI): Add shared menu links (`Families` `/`, `Stock` `/stock`) on `app/page.tsx` and create `app/stock/page.tsx` with Add stock form (item select from `ITEMS`, quantity text input, Add stock button), current stock table (all 5 items, amount, unit), low-stock warning, and Small/Large package tables. Use `raw.trim() === "" ? NaN : Number(raw)`. | Files: `app/page.tsx`, `app/stock/page.tsx`, `app/globals.css` | Done when: `npm run build` passes and manual check shows form/table/warning/packages.
+- [ ] 13 (UI behavior): Wire `/stock` to desk logic (`addStock`, `getStock`, `getLowStockItems`) with newline-split errors, success message, and browser-storage load/save of `getData()`; reload preserves families+stock. | Files: `app/stock/page.tsx` | Done when: manual checks for R12/R14/R11-f pass and reload keeps data.
+- [ ] 14 (R11-R15): Run `npm test` and `npm run build`, then tick every task above. | Files: `specs/02-stock/tasks.md` | Done when: both commands pass and every task is ticked.
+
+> New exports proposed for lead confirmation (not in AGENTS.md section 9): `decidePackage`, `SMALL_PACKAGE`, `LARGE_PACKAGE`. Do not add them to AGENTS.md in this feature; ask the lead to update section 9.
