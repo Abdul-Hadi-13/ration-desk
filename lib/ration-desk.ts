@@ -73,6 +73,36 @@ const MEMBERS_ERROR = "Family members must be a whole number from 1 to 20.";
 const INCOME_ERROR = "Income must be a whole number of rupees from 0 to 10,000,000.";
 const DUPLICATE_PHONE_ERROR =
   "This phone number is already registered. Check the number you typed; if it is correct, ask the supervisor.";
+const ITEM_ERROR = `Item must be one of: ${ITEMS.join(", ")}.`;
+const QUANTITY_ERROR = "Quantity must be a whole number above 0.";
+
+const LOW_STOCK_LEVELS: Record<Item, number> = {
+  flour: 40,
+  rice: 20,
+  sugar: 8,
+  oil: 8,
+  daal: 8,
+};
+
+export const SMALL_PACKAGE: Record<Item, number> = {
+  flour: 10,
+  rice: 5,
+  sugar: 2,
+  oil: 2,
+  daal: 2,
+};
+
+export const LARGE_PACKAGE: Record<Item, number> = {
+  flour: 20,
+  rice: 10,
+  sugar: 4,
+  oil: 4,
+  daal: 4,
+};
+
+export function decidePackage(members: number): "small" | "large" {
+  return members <= 4 ? "small" : "large";
+}
 
 function cleanName(name: string): string {
   return name.trim().replace(/\s+/g, " ");
@@ -169,7 +199,13 @@ function emptyStock(): Record<Item, number> {
 }
 
 function copyStock(stock: Record<Item, number>): Record<Item, number> {
-  return { ...stock };
+  return {
+    flour: stock.flour,
+    rice: stock.rice,
+    sugar: stock.sugar,
+    oil: stock.oil,
+    daal: stock.daal,
+  };
 }
 
 function isStockRecord(value: unknown): value is Record<Item, number> {
@@ -245,6 +281,20 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     },
 
     addStock(item: string, quantity: number): Result {
+      const errors: string[] = [];
+      const validItem = (ITEMS as readonly string[]).includes(item);
+      const validQuantity = Number.isInteger(quantity) && quantity > 0;
+
+      if (!validItem) {
+        errors.push(ITEM_ERROR);
+      }
+      if (!validQuantity) {
+        errors.push(QUANTITY_ERROR);
+      }
+      if (errors.length > 0) {
+        return { ok: false, error: errors.join("\n") };
+      }
+
       stock[item as Item] += quantity;
       return { ok: true };
     },
@@ -254,7 +304,7 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     },
 
     getLowStockItems(): Item[] {
-      throw new Error("Not built yet");
+      return ITEMS.filter((item) => stock[item] <= LOW_STOCK_LEVELS[item]);
     },
 
     distribute(
