@@ -37,6 +37,7 @@ export type MonthlyReport = {
   byArea: Record<Area, number>; // every area, 0 if nobody was served there
   stockUsed: Record<Item, number>; // every item, 0 if none was used
   notServed: string[]; // CNICs of eligible families not served in this month, in the order they were registered
+  csv: string; // exact CSV text for this report, with masked CNICs only
 };
 
 /** All saved data. The page saves this (for example in browser storage) and gives it back next time. */
@@ -49,7 +50,7 @@ export type RationDesk = {
   getStock(): Record<Item, number>;
   getLowStockItems(): Item[];
   distribute(cnic: string, date: string): Result<{ slip: string; package: Record<Item, number> }>; // date like "2026-12-14"
-  getMonthlyReport(month: string): MonthlyReport; // month like "2026-12"
+  getMonthlyReport(month: string): Result<MonthlyReport>; // month like "2026-12"
   getData(): DeskData;
 };
 
@@ -97,6 +98,8 @@ const NOT_ELIGIBLE_ERROR = "This family is not eligible for ration.";
 const DATE_ERROR = "Date must be a real date in YYYY-MM-DD format.";
 const NOT_REGISTERED_ERROR = "This CNIC is not registered.";
 const ALREADY_RECEIVED_ERROR = "This family has already received ration this month.";
+const INVALID_MONTH_ERROR =
+  "Month must be a real year and month in YYYY-MM format (01 to 12).";
 
 const LOW_STOCK_LEVELS: Stock = {
   flour: 40,
@@ -146,7 +149,7 @@ function isValidPhone(phone: string): boolean {
   return /^03\d{9}$/.test(phone);
 }
 
-function isValidArea(area: string): boolean {
+function isValidArea(area: string): area is Area {
   return (AREAS as readonly string[]).includes(area);
 }
 
@@ -220,6 +223,98 @@ function isValidDate(value: string): boolean {
 
 function monthFromDate(date: string): string {
   return date.slice(0, 7);
+}
+
+function isValidReportMonth(month: string): boolean {
+  if (!/^\d{4}-\d{2}$/.test(month)) {
+    return false;
+  }
+  const monthPart = Number(month.slice(5, 7));
+  return monthPart >= 1 && monthPart <= 12;
+}
+
+function recordsForMonth(
+  distributions: DistributionRecord[],
+  month: string,
+): DistributionRecord[] {
+  return distributions.filter((record) => record.month === month);
+}
+
+function uniqueServedCnics(records: DistributionRecord[]): string[] {
+  return [...new Set(records.map((record) => record.cnic))];
+}
+
+function emptyAreaCounts(): Record<Area, number> {
+  const counts = {} as Record<Area, number>;
+  for (const area of AREAS) {
+    counts[area] = 0;
+  }
+  return counts;
+}
+
+function countAreas(
+  families: Family[],
+  servedCnics: string[],
+): Record<Area, number> {
+  const counts = emptyAreaCounts();
+  for (const cnic of servedCnics) {
+    const family = findFamilyByCnic(families, cnic);
+    if (family && isValidArea(family.area)) {
+      counts[family.area] += 1;
+    }
+  }
+  return counts;
+}
+
+function emptyItemCounts(): Record<Item, number> {
+  const counts = {} as Record<Item, number>;
+  for (const item of ITEMS) {
+    counts[item] = 0;
+  }
+  return counts;
+}
+
+function sumItems(records: DistributionRecord[]): Record<Item, number> {
+  const totals = emptyItemCounts();
+  for (const record of records) {
+    for (const item of ITEMS) {
+      totals[item] += record.amounts[item];
+    }
+  }
+  return totals;
+}
+
+function notServedInMonth(families: Family[], servedCnics: string[]): string[] {
+  const served = new Set(servedCnics);
+  return families
+    .filter(
+      (family) => family.status === "eligible" && !served.has(family.cnic),
+    )
+    .map((family) => maskCnic(family.cnic));
+}
+
+function buildReportCsv(
+  month: string,
+  familiesServed: number,
+  byArea: Record<Area, number>,
+  stockUsed: Record<Item, number>,
+  notServed: string[],
+): string {
+  const lines = [
+    "section,label,value",
+    `summary,month,${month}`,
+    `summary,familiesServed,${familiesServed}`,
+  ];
+  for (const area of AREAS) {
+    lines.push(`area,${area},${byArea[area]}`);
+  }
+  for (const item of ITEMS) {
+    lines.push(`item,${item},${stockUsed[item]}`);
+  }
+  notServed.forEach((cnic, index) => {
+    lines.push(`notServed,cnic-${index + 1},${cnic}`);
+  });
+  return lines.join("\n");
 }
 
 function packageForMembers(members: number): {
@@ -521,8 +616,26 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return { ok: true, slip, package: amounts };
     },
 
-    getMonthlyReport(_month: string): MonthlyReport {
-      throw new Error("Not built yet");
+    getMonthlyReport(month: string): Result<MonthlyReport> {
+      if (!isValidReportMonth(month)) {
+        return { ok: false, error: INVALID_MONTH_ERROR };
+      }
+
+      const monthRecords = recordsForMonth(distributions, month);
+      const servedCnics = uniqueServedCnics(monthRecords);
+      const familiesServed = servedCnics.length;
+      const byArea = countAreas(families, servedCnics);
+      const stockUsed = sumItems(monthRecords);
+      const notServed = notServedInMonth(families, servedCnics);
+
+      return {
+        ok: true,
+        familiesServed,
+        byArea,
+        stockUsed,
+        notServed,
+        csv: buildReportCsv(month, familiesServed, byArea, stockUsed, notServed),
+      };
     },
 
     getData(): DeskData {
