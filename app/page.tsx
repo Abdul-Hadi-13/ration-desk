@@ -121,6 +121,7 @@ export default function Home() {
         </a>
         <a href="/stock">Stock</a>
         <Link href="/distribution">Distribution</Link>
+        <Link href="/report">Report</Link>
       </nav>
 
       <section className="card">
